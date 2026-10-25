@@ -46,6 +46,20 @@ public final class Sync {
     /** NBT type of a compound tag, for getTagList's "element type" argument. */
     private static final int TAG_COMPOUND = 10;
 
+    /**
+     * N3: forget what we last pushed, so the next {@link #push} treats the board as
+     * brand new and rebuilds from what it actually holds.
+     *
+     * <p>Used after a failed import has been rolled back: the client board was
+     * truncated and reloaded, and the cached baseline no longer describes it. Without
+     * this the next push diffs against a stale tag and can decide "nothing changed"
+     * while the server still holds the half-built board.
+     */
+    public static void invalidateSnapshot() {
+        lastSnap = null;
+        lastTile = null;
+    }
+
     /** One-tick park window before phase 1b (see the staged two-phase edit). */
     private static final long PARK_WINDOW_MS = 150L;
 

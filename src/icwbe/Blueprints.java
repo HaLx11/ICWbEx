@@ -541,6 +541,12 @@ public final class Blueprints {
      *
      * <p>真正的损坏只有一种：数组存在但<b>长度不是 16</b>（只可能来自坏文件），
      * 那个仍然会被数出来、仍然会挡下保存。
+     *
+     * <p><b>N2：返回值契约是"0 = 没问题，>0 = 有 N 根，&lt;0 = 无法判定"</b>，但只有本类
+     * 自己的 {@code save()} / {@code apply()} 认识 {@code -1}。底座 jar 的分享按钮
+     * （{@code GuiBlueprint.doShareCopy}）写的是 {@code if (n > 0)}，会把这个
+     * {@code -1} 当成"没问题"直接编码。那条路径是底座的代码、我们没接管，行为与
+     * 改动前一致（旧版异常时返回 0，同样放行），所以这里只做记录，不再往上加钩子。
      */
     public static int countDeadBundled(IntegratedCircuit ic) {
         int n = 0;
@@ -1032,6 +1038,9 @@ public final class Blueprints {
         try {
             ic.load(before);
             ic.refreshErrors();
+            // N3: the cached diff base described the truncated board, not this one.
+            // Drop it so the next push rebuilds from what we just restored.
+            Sync.invalidateSnapshot();
             Sync.toServer(tile, ic);
             System.out.println("[ICWbEx] bp.apply rolled the board back after a failed load");
         }

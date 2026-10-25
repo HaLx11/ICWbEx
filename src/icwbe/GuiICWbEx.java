@@ -498,6 +498,12 @@ extends GuiICWorkbench {
                 // board (save + gzip + FNV over every byte). Edits commit explicitly
                 // (delete/paste/undo call commitIfChanged themselves), so this poll is
                 // only a safety net: rarer, and never while a sync is staging.
+                //
+                // N4: the trade-off is that an edit made purely through the vanilla
+                // tools (wire pen, torch, ...) can take up to UNDO_POLL_FRAMES frames
+                // -- about 0.7 s at 60 fps -- to reach the undo stack. That is the
+                // point of the change: those tools write through the server and are
+                // the only path that relied on the poll at all.
                 if (Sync.boardBeingSynced(integratedCircuit) == null) {
                     Blueprints.ensureCaches(integratedCircuit);
                     this.undo.commitIfChanged(integratedCircuit);

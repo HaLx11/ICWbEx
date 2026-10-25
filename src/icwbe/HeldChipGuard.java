@@ -47,7 +47,19 @@ public final class HeldChipGuard {
     private static final int TAG_COMPOUND = 10;
 
     /** Integer flag we leave in the chip tag once its timers are parked. */
-    private static final String PARKED_KEY = "icwbe:parked";
+    /**
+     * The {@code icdata} tag this guard swept last time.
+     *
+     * <p>N1: this used to be a marker key written into the item's own NBT. That made
+     * persistence and memory the same thing, so any code path that rewrote the tag
+     * <em>in place</em> would re-arm the timer while the marker still said "already
+     * swept", and the guard would silently stop working -- the crash would come back
+     * with no log line at all. Identity is the honest signal: the server re-syncs the
+     * chip as a fresh object and ProjectRed's {@code saveIC} also installs a new one
+     * ({@code ItemICBlueprint$.java:80-89}), so "same object" really does mean "same
+     * content we already handled". Nothing is written to the player's data.
+     */
+    private static NBTTagCompound lastSwept;
 
     private static boolean installed;
 
@@ -111,14 +123,13 @@ public final class HeldChipGuard {
         if (icTag == null) {
             return;
         }
-        // H4: our own marker. The server periodically pushes its copy of the chip back
-        // into the inventory, and that copy has no marker, so "marker present" means
-        // "this is still the sweep we wrote" and the expensive walk can be skipped.
-        if (icTag.func_74762_e(PARKED_KEY) == 1) {
+        // H4/N1: skip the walk while this is still the very tag we swept. A new
+        // object means new content (server re-sync, saveIC, or a different stack).
+        if (icTag == lastSwept) {
             return;
         }
+        lastSwept = icTag;
         int n = Blueprints.stopTimers(icTag);
-        icTag.func_74768_a(PARKED_KEY, 1);
         if (n > 0) {
             // The server keeps its own copy of the chip and re-syncs it into our
             // inventory every so often, which puts `pelapsed` back. We therefore
