@@ -51,7 +51,7 @@ OUT_DIR = os.path.join(HERE, "out")
 STUBSOUT = os.path.join(HERE, "build", "stubsout")
 CLASSES = os.path.join(HERE, "build", "out")
 
-NEW_VER = "0.4.9"
+NEW_VER = "0.5.0"
 OLD_VER = b"0.2.6"
 NEW_VER_B = NEW_VER.encode("ascii")
 
@@ -325,6 +325,15 @@ MCINFO_DESCRIPTION = (
     "through onAdded(). Every desc write, every whole-board push and every .icbp save now parks the pointer "
     "at -1 for the duration of the call and restores it afterwards, so the client board keeps ticking while "
     "the server, and any item made from it, only ever sees a stopped timer.\n\n"
+    "0.5.0: performance and robustness pass over the whole mod. The client used to re-serialise the entire "
+    "board (save + gzip + hash) every 8 frames for the undo buffer; that poll is now 40 frames and skipped "
+    "while a sync is staging, and the help page layout - which was parsed and re-wrapped about seven times "
+    "per frame - is cached per language and width. Part counting is O(1) instead of walking every part every "
+    "frame, and the held-chip guard runs once per tick instead of twice and remembers by identity instead of "
+    "writing a marker into the item. A blueprint whose parts fall outside its own size is now rejected before "
+    "the board is cleared, and a failed load restores the previous board instead of leaving it half rebuilt. "
+    "Pasting off the edge reports how many parts were dropped instead of silently losing them, and a "
+    "dead-cable check that cannot run now refuses to save instead of reporting zero.\n\n"
     "Purely client-side. The ProjectRed jar itself is never modified, and no custom network channel is "
     "registered: opening the GUI, resizing the board, pasting, undoing and loading blueprints all go "
     "through ProjectRed's own IC synchronisation protocol. The server therefore does NOT need this mod."
