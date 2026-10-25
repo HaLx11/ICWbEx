@@ -82,6 +82,7 @@ REPLACE = [
     "icwbe/ICWbEx.class",
 ]
 ADD = [
+    "icwbe/Boards.class",
     "icwbe/Replay.class",
     # 0.4.9: parks a running timer on the client's held chip before ProjectRed
     # loads it during placement (see the class comment for the crash it prevents).

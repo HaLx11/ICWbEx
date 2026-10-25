@@ -275,13 +275,9 @@ public final class Sync {
 
     /** Part count of a saved snapshot. */
     private static int countPartsInTag(NBTTagCompound tag) {
-        try {
-            NBTTagList list = tag.func_150295_c("parts", TAG_COMPOUND);
-            return list == null ? 0 : list.func_74745_c();
-        }
-        catch (Throwable t) {
-            return 0;
-        }
+        // M3: the decode lives in Boards now; this stays as the local name the
+        // call sites use.
+        return Boards.partCount(tag);
     }
 
     /**
