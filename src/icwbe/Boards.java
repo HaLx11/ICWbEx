@@ -17,7 +17,7 @@ import net.minecraft.nbt.NBTTagList;
 public final class Boards {
 
     /** NBT tag type of TAG_Compound. */
-    public static final int TAG_COMPOUND = 10;
+    private static final int TAG_COMPOUND = 10;
 
     private Boards() {
     }

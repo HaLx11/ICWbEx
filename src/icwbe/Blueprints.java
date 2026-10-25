@@ -282,19 +282,19 @@ public final class Blueprints {
             if (old == null) {
                 return null;            // 读不了（损坏/异形文件）：让这次保存给它覆盖掉
             }
-            String oldName = old.func_74779_i("name");
+            String oldName = Boards.name(old);
             if (oldName == null || oldName.length() == 0) {
                 return null;
             }
-            String boardName = board.func_74779_i("name");
+            String boardName = Boards.name(board);
             boolean nameDiffers = !sanitize(oldName).equals(sanitize(boardName));
             // 0.4.0：名字相同也要看一眼尺寸。两阶段提交期间若发生快速连点，客户端板可能
             // 短暂地"带着 A 的名字装着 B 的内容"（见 Sync.foldName）；那种板一旦存进
             // 名字相同的文件就会把那个蓝图换成另一个板。尺寸不同是"这压根不是同一块板"
             // 的强信号，而正常编辑绝不会改变尺寸（改尺寸只能通过原版"新建 IC"/空白 desc，
             // 那会连名字一起换）。
-            boolean sizeDiffers = old.func_74771_c("sw") != board.func_74771_c("sw")
-                || old.func_74771_c("sh") != board.func_74771_c("sh");
+            boolean sizeDiffers = Boards.width(old) != Boards.width(board)
+                || Boards.height(old) != Boards.height(board);
             if (!nameDiffers && !sizeDiffers) {
                 return null;            // 同一块板的普通保存
             }
@@ -319,7 +319,7 @@ public final class Blueprints {
         if (tag == null) {
             return "?";
         }
-        return (tag.func_74771_c("sw") & 0xFF) + "x" + (tag.func_74771_c("sh") & 0xFF)
+        return Boards.width(tag) + "x" + Boards.height(tag)
             + " / " + countPartsInTag(tag) + "p";
     }
 
@@ -715,7 +715,7 @@ public final class Blueprints {
         // 排查"载入后名字不变"时只需要这一行。
         try {
             System.out.println("[ICWbEx] bp.load arg=\"" + name + "\" tagNow=\""
-                + t.func_74779_i("name") + "\"");
+                + Boards.name(t) + "\"");
         }
         catch (Throwable ignored) {
         }
@@ -916,8 +916,8 @@ public final class Blueprints {
         // 服务器留着旧尺寸的板、客户端换成新尺寸的板 ⇒ 两边长期分叉 ⇒ 服务器为它还在发的零件
         // 送状态帧时客户端那格是空的 ⇒ PR 兜底建 subID=0 ⇒ 断连。这里提前拒绝并讲清楚。
         if (ic != null && tile != null && !tile.hasBP()) {
-            int tw = t.func_74771_c("sw") & 0xFF;
-            int th = t.func_74771_c("sh") & 0xFF;
+            int tw = Boards.width(t);
+            int th = Boards.height(t);
             Size cur = ic.size();
             if (cur != null && (tw != cur.width() || th != cur.height())) {
                 return Lang.t("st.no_bp_size", String.valueOf(tw), String.valueOf(th));
@@ -925,8 +925,8 @@ public final class Blueprints {
         }
         // H1: 坐标越界的蓝图会在 ic.load() 的重建途中抛异常，而 load 的第一句是 clear()
         // —— 那时玩家的板子已经被清空。先在标签层面挡掉，再留快照兜底。
-        int bsw = t.func_74771_c("sw") & 0xFF;
-        int bsh = t.func_74771_c("sh") & 0xFF;
+        int bsw = Boards.width(t);
+        int bsh = Boards.height(t);
         int outOfRange = countOutOfRangeParts(t, bsw, bsh);
         if (outOfRange > 0) {
             return Lang.t("st.bp_bad_coords", String.valueOf(outOfRange), bsw + "x" + bsh);
@@ -946,7 +946,7 @@ public final class Blueprints {
             // 这正是分享串特有的名字错配。应用之前统一一次，两边永远是同一个字符串。
             // sanitize 是幂等的，文件载入这条路上什么都不做。
             try {
-                String nm = t.func_74779_i("name");
+                String nm = Boards.name(t);
                 String clean = sanitize(nm);       // 空名字在这里会变成 "untitled"
                 if (!clean.equals(nm)) {
                     t.func_74778_a("name", clean);
@@ -979,7 +979,7 @@ public final class Blueprints {
             ic.refreshErrors();
             // 0.4.8 诊断：应用之后板上真正生效的名字（load 会从 NBT 的 name 覆盖）。
             try {
-                System.out.println("[ICWbEx] bp.apply tag=\"" + t.func_74779_i("name")
+                System.out.println("[ICWbEx] bp.apply tag=\"" + Boards.name(t)
                     + "\" -> ic.name=\"" + ic.name() + "\"");
             }
             catch (Throwable ignored) {

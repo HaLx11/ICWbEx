@@ -308,8 +308,8 @@ public final class Sync {
             return false;
         }
         try {
-            return (incoming.func_74771_c("sw") & 0xFF) == (rolledBackTo.func_74771_c("sw") & 0xFF)
-                && (incoming.func_74771_c("sh") & 0xFF) == (rolledBackTo.func_74771_c("sh") & 0xFF)
+            return Boards.width(incoming) == Boards.width(rolledBackTo)
+                && Boards.height(incoming) == Boards.height(rolledBackTo)
                 && countPartsInTag(incoming) == countPartsInTag(rolledBackTo);
         }
         catch (Throwable t) {
@@ -338,7 +338,7 @@ public final class Sync {
      */
     private static void foldName(IntegratedCircuit ic, NBTTagCompound incoming) {
         try {
-            String name = incoming.func_74779_i("name");
+            String name = Boards.name(incoming);
             if (name == null || name.length() == 0) {
                 return;
             }
@@ -382,8 +382,8 @@ public final class Sync {
             return "null";
         }
         try {
-            return "\"" + tag.func_74779_i("name") + "\" " + (tag.func_74771_c("sw") & 0xFF)
-                + "x" + (tag.func_74771_c("sh") & 0xFF) + "/" + countPartsInTag(tag) + "p";
+            return "\"" + Boards.name(tag) + "\" " + Boards.width(tag)
+                + "x" + Boards.height(tag) + "/" + countPartsInTag(tag) + "p";
         }
         catch (Throwable t) {
             return "?";

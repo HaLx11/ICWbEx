@@ -432,8 +432,8 @@ public final class Replay {
         }
         try {
             Size size = ic.size();
-            return (before.func_74771_c("sw") & 0xFF) != size.width()
-                || (before.func_74771_c("sh") & 0xFF) != size.height();
+            return Boards.width(before) != size.width()
+                || Boards.height(before) != size.height();
         }
         catch (Throwable t) {
             return false;
@@ -747,7 +747,7 @@ public final class Replay {
             return false;
         }
         try {
-            String a = before.func_74779_i("name");
+            String a = Boards.name(before);
             String b = ic.name();
             return a == null ? b == null : a.equals(b);
         }
@@ -973,8 +973,8 @@ public final class Replay {
             return false;
         }
 
-        int ow = before == null ? w : (before.func_74771_c("sw") & 0xFF);
-        int oh = before == null ? h : (before.func_74771_c("sh") & 0xFF);
+        int ow = before == null ? w : Boards.width(before);
+        int oh = before == null ? h : Boards.height(before);
         boolean resized = ow != w || oh != h;
 
         List<int[]> removes = new ArrayList<int[]>();
