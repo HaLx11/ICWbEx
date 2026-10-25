@@ -33,8 +33,10 @@ import icwbe.Sync;
 import icwbe.Theme;
 import icwbe.UndoBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import mrtjp.core.gui.MCButtonNode;
 import mrtjp.core.gui.TNode;
@@ -110,6 +112,27 @@ extends GuiICWorkbench {
      * another column.
      */
     private static final int HELP_MIN_COL_W = 96;
+
+    /**
+     * M4: the help page used to be parsed and re-wrapped from scratch on every frame.
+     *
+     * <p>{@code drawHelp} wraps the whole body up to six times while it searches for a
+     * column count (once per candidate shape), then a seventh time while it builds the
+     * lines it actually draws, and {@code wrapLines} measures the text one character at
+     * a time through {@code fontRenderer.getStringWidth}. None of that can change until
+     * the body text or the window width does, so the results are kept here.
+     *
+     * <p>Two caches, because the two inputs differ: the parse depends only on the body,
+     * the wrapping depends on the body and the width. Both are cleared together whenever
+     * the body text changes (a language switch), which is the only cheap invalidation
+     * point -- the strings themselves never go stale.
+     */
+    private String helpBodyCache;
+    private List<String[]> helpSectionsCache;
+    private final Map<String, Map<Integer, List<String>>> helpWrapCache =
+        new HashMap<String, Map<Integer, List<String>>>();
+    /** Guard against unbounded growth if the body ever becomes dynamic. */
+    private static final int HELP_WRAP_CACHE_MAX = 512;
     /** the hairline under a section heading, a half-opaque {@link Theme#ACCENT}. */
     private static final int HELP_RULE = 0x6600CAF2;
     /** 0.4.7: the help page's scrollbar, drawn only when the page is taller than the panel. */
@@ -1502,7 +1525,7 @@ extends GuiICWorkbench {
         FontRenderer fontRenderer = this.fontRenderer();
         int screenW = this.size().width();
         int screenH = this.size().height();
-        List<String[]> sections = HelpLayout.parse(Lang.t("help.body"));
+        List<String[]> sections = this.helpSections();
         String foot = Lang.t("help.foot");
 
         int margin = 4;
@@ -1592,7 +1615,7 @@ extends GuiICWorkbench {
             for (int k = 0; k < bestCounts[c] && idx < sections.size(); ++k, ++idx) {
                 String[] section = sections.get(idx);
                 if (section[0].length() > 0) {
-                    List<String> wrapped = this.wrapLines(fontRenderer, section[0], colW);
+                    List<String> wrapped = this.wrapLinesCached(fontRenderer, section[0], colW);
                     for (int i = 0; i < wrapped.size(); ++i) {
                         items.add(new Object[]{x, line++, Theme.ACCENT, wrapped.get(i)});
                     }
@@ -1602,7 +1625,7 @@ extends GuiICWorkbench {
                     items.add(new Object[]{x, line++, HELP_RULE, null});
                 }
                 for (int e = 1; e < section.length; ++e) {
-                    List<String> wrapped = this.wrapLines(fontRenderer, section[e], colW - indent);
+                    List<String> wrapped = this.wrapLinesCached(fontRenderer, section[e], colW - indent);
                     for (int i = 0; i < wrapped.size(); ++i) {
                         items.add(new Object[]{x + indent, line++, Theme.TEXT_MUTED, wrapped.get(i)});
                     }
@@ -1673,14 +1696,60 @@ extends GuiICWorkbench {
             String[] section = sections.get(i);
             int lines = 0;
             if (section[0].length() > 0) {
-                lines += this.wrapLines(fontRenderer, section[0], colW).size() + 1;   // + the rule
+                lines += this.wrapLinesCached(fontRenderer, section[0], colW).size() + 1;   // + the rule
             }
             for (int e = 1; e < section.length; ++e) {
-                lines += this.wrapLines(fontRenderer, section[e], colW - indent).size();
+                lines += this.wrapLinesCached(fontRenderer, section[e], colW - indent).size();
             }
             out[i] = lines;
         }
         return out;
+    }
+
+    /**
+     * M4: parse the controls page at most once per body text.
+     *
+     * <p>{@code Lang.t} rebuilds its string on every call, so identity comparison is
+     * useless here; {@link String#equals} on a ~2 KB body once per frame is far cheaper
+     * than the parse plus seven wrapping passes it replaces.
+     */
+    private List<String[]> helpSections() {
+        String body = Lang.t("help.body");
+        if (this.helpSectionsCache == null || !body.equals(this.helpBodyCache)) {
+            this.helpBodyCache = body;
+            this.helpSectionsCache = HelpLayout.parse(body);
+            this.helpWrapCache.clear();
+        }
+        return this.helpSectionsCache;
+    }
+
+    /**
+     * M4: {@link #wrapLines} memoised on (text, width).
+     *
+     * <p>The help page measures every block at up to three widths while choosing its
+     * column count and then wraps the winners again to draw them. Wrapping is the most
+     * expensive thing the page does (one {@code getStringWidth} per character), so the
+     * table turns a per-frame cost into a per-resize cost.
+     */
+    private List<String> wrapLinesCached(FontRenderer fontRenderer, String text, int maxWidth) {
+        if (text == null || text.length() == 0) {
+            return new ArrayList<String>();
+        }
+        Map<Integer, List<String>> byWidth = this.helpWrapCache.get(text);
+        if (byWidth == null) {
+            if (this.helpWrapCache.size() >= HELP_WRAP_CACHE_MAX) {
+                this.helpWrapCache.clear();
+            }
+            byWidth = new HashMap<Integer, List<String>>();
+            this.helpWrapCache.put(text, byWidth);
+        }
+        Integer key = Integer.valueOf(maxWidth);
+        List<String> wrapped = byWidth.get(key);
+        if (wrapped == null) {
+            wrapped = this.wrapLines(fontRenderer, text, maxWidth);
+            byWidth.put(key, wrapped);
+        }
+        return wrapped;
     }
 
     /**

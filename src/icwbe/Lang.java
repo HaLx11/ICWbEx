@@ -158,6 +158,15 @@ public final class Lang {
         for (int i = 0; i < objectArray.length; ++i) {
             string2 = string2.replace("%" + (i + 1) + "$s", String.valueOf(objectArray[i]));
         }
+        // Audit Low: substitution is a plain literal replace, so a template with more
+        // placeholders than the caller supplies used to hand the player a raw "%2$s".
+        // Only the indexes past the supplied arguments can still be there, so drop
+        // exactly those and leave anything inside an argument alone.
+        if (string2.indexOf('%') >= 0) {
+            for (int i = objectArray.length + 1; i <= objectArray.length + 8; ++i) {
+                string2 = string2.replace("%" + i + "$s", "");
+            }
+        }
         return string2;
     }
 
