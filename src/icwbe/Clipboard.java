@@ -49,6 +49,14 @@ public final class Clipboard {
      */
     public int lastSkippedBorder;
 
+    /**
+     * M1: cells the last stamp() dropped because they fell outside the board.
+     * {@code IntegratedCircuit.setPart} throws {@code IndexOutOfBoundsException}
+     * there; the per-entry catch used to swallow it, so a paste that lost its
+     * right-hand column still reported "pasted".
+     */
+    public int lastSkippedOutOfBounds;
+
     private final List<Entry> entries = new ArrayList<Entry>();
     private int w;
     private int h;
@@ -202,6 +210,7 @@ public final class Clipboard {
     public int stamp(IntegratedCircuit integratedCircuit, int n, int n2) {
         this.lastSkippedBundled = 0;
         this.lastSkippedBorder = 0;
+        this.lastSkippedOutOfBounds = 0;
         int borderW = 0;
         int borderH = 0;
         try {
@@ -250,7 +259,11 @@ public final class Clipboard {
                 arrayList.add(circuitPart);
                 ++n3;
             }
-            catch (Throwable throwable) {}
+            catch (Throwable throwable) {
+                if (throwable instanceof IndexOutOfBoundsException) {
+                    ++this.lastSkippedOutOfBounds;
+                }
+            }
         }
         this.relink(integratedCircuit, arrayList);
         // 0.4.9: the neighbours of the pasted cells are stale in the same way the

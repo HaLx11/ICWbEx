@@ -43,6 +43,12 @@ public final class Sync {
     private static volatile TileICWorkbench lastTile;
     private static volatile NBTTagCompound lastSnap;
 
+    /** NBT type of a compound tag, for getTagList's "element type" argument. */
+    private static final int TAG_COMPOUND = 10;
+
+    /** One-tick park window before phase 1b (see the staged two-phase edit). */
+    private static final long PARK_WINDOW_MS = 150L;
+
     /** Undo bookkeeping is frozen until this millis timestamp while an echo settles. */
     private static volatile long echoHoldUntil;
     private static volatile boolean rebaseNeeded;
@@ -241,6 +247,16 @@ public final class Sync {
         if (ic == null) {
             return -1;
         }
+        // H3: `parts` is a scala.collection.mutable.Map, which keeps its size - asking
+        // for it is O(1). This used to walk all parts, and the only caller
+        // (followLocalBoard -> GuiICWbEx frame loop) ran it 60 times a second, i.e.
+        // ~84k iterator steps/s on a 1392-part board just to notice "unchanged".
+        try {
+            return ic.parts().size();
+        }
+        catch (Throwable ignored) {
+            // fall through to the old traversal for stubs/impls without size()
+        }
         try {
             int n = 0;
             // NB: the signature stub of scala.collection.Iterator is non-generic
@@ -260,7 +276,7 @@ public final class Sync {
     /** Part count of a saved snapshot. */
     private static int countPartsInTag(NBTTagCompound tag) {
         try {
-            NBTTagList list = tag.func_150295_c("parts", 10);
+            NBTTagList list = tag.func_150295_c("parts", TAG_COMPOUND);
             return list == null ? 0 : list.func_74745_c();
         }
         catch (Throwable t) {
@@ -835,7 +851,7 @@ public final class Sync {
         pendStage = 1;
         // One park window before phase 1b: the frames the parked parts queued for that
         // tick have to land on our still-intact copy first.
-        pendAt = System.currentTimeMillis() + (danger.isEmpty() ? 0L : 150L);
+        pendAt = System.currentTimeMillis() + (danger.isEmpty() ? 0L : PARK_WINDOW_MS);
         lastTile = tile;
         lastSnap = before;
     }

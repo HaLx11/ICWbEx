@@ -5,4 +5,7 @@ package scala.collection.mutable;
  *  (IntegratedCircuit.parts() returns scala.collection.mutable.Map). */
 public interface Map {
     scala.collection.Iterable values();
+
+    /** Inherited from scala.collection.GenTraversableOnce in the real trait; O(1) here. */
+    int size();
 }

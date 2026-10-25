@@ -97,6 +97,12 @@ extends GuiICWorkbench {
     private static final int TXT_STATUS = -16097672;
     private static final int TXT_ERROR = -6676705;
     private static final int PER_CELL_DRAW_LIMIT = 600;
+
+    /**
+     * H2: how often the "did anything change?" poll may re-serialise the board.
+     * 40 frames is ~0.7 s at 60 fps; explicit edits do not wait for it.
+     */
+    private static final int UNDO_POLL_FRAMES = 40;
     /**
      * 0.4.7: the controls page. A column narrower than this wraps Chinese into less
      * than a dozen characters per line, which reads worse than the taller page it
@@ -464,9 +470,15 @@ extends GuiICWorkbench {
                 Blueprints.ensureCaches(integratedCircuit);
                 this.undo.reset(integratedCircuit);
             }
-            else if (this.tick % 8 == 0) {
-                Blueprints.ensureCaches(integratedCircuit);
-                this.undo.commitIfChanged(integratedCircuit);
+            else if (this.tick % UNDO_POLL_FRAMES == 0) {
+                // H2: this used to run every 8 frames and each pass serialises the whole
+                // board (save + gzip + FNV over every byte). Edits commit explicitly
+                // (delete/paste/undo call commitIfChanged themselves), so this poll is
+                // only a safety net: rarer, and never while a sync is staging.
+                if (Sync.boardBeingSynced(integratedCircuit) == null) {
+                    Blueprints.ensureCaches(integratedCircuit);
+                    this.undo.commitIfChanged(integratedCircuit);
+                }
             }
         }
     }
@@ -973,10 +985,11 @@ extends GuiICWorkbench {
         int n5 = this.clip.stamp(integratedCircuit, n, n2);
         int skipped = this.clip.lastSkippedBundled;
         int cleared = this.clip.lastSkippedBorder;
+        int offBoard = this.clip.lastSkippedOutOfBounds;   // M1
         integratedCircuit.refreshErrors();
         Sync.toServer(this.tile, integratedCircuit);
         this.undo.commitIfChanged(integratedCircuit);
-        boolean nothing = n5 == 0 && skipped == 0 && cleared == 0;
+        boolean nothing = n5 == 0 && skipped == 0 && cleared == 0 && offBoard == 0;
         String base;
         if (nothing) {
             base = Lang.t("st.paste_none");
@@ -994,6 +1007,9 @@ extends GuiICWorkbench {
         if (cleared > 0) {
             extra.add(Lang.t("st.border_cleared", String.valueOf(cleared)));
         }
+        if (offBoard > 0) {
+            extra.add(Lang.t("st.paste_oob", String.valueOf(offBoard)));
+        }
         if (growBlocked) {
             extra.add(Lang.t("st.io_nogrow"));
         }
@@ -1006,7 +1022,8 @@ extends GuiICWorkbench {
         if (grew && movedIOs > 0) {
             extra.add(Lang.t("st.grew_io", String.valueOf(movedIOs)));
         }
-        this.say(this.fitStatus(base, extra), nothing || dropped > 0 || cleared > 0);
+        this.say(this.fitStatus(base, extra), nothing || dropped > 0 || cleared > 0
+            || offBoard > 0);
     }
 
     /**
@@ -1798,7 +1815,7 @@ extends GuiICWorkbench {
         if (this.selected.isEmpty()) {
             return;
         }
-        if (this.selected.size() > 600) {
+        if (this.selected.size() > PER_CELL_DRAW_LIMIT) {
             int n;
             int n10;
             int n11 = Integer.MAX_VALUE;

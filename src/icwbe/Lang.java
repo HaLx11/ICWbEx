@@ -187,6 +187,9 @@ public final class Lang {
         Lang.put("share.reason.empty", "\u7a7a\u7684\u6216\u592a\u77ed", "empty or too short");
         Lang.put("share.reason.bad", "\u5185\u5bb9\u635f\u574f", "corrupted");
         Lang.put("share.reason.toolong", "\u592a\u957f\u4e86", "too long");
+        Lang.put("st.bp_bad_coords", "蓝图里有 %1$s 个零件的坐标超出 %2$s，已拒绝导入（当前板子未改动）", "blueprint has %1$s part(s) outside %2$s - refused, your board is untouched");
+        Lang.put("st.bp_dead_unknown", "无法检查集束缆状态（蓝图结构异常），已拒绝保存", "cannot check the bundled cables (malformed board) - refused");
+        Lang.put("st.paste_oob", "%1$s 个元件超出板子范围，未粘贴", "%1$s part(s) fell outside the board and were not pasted");
         Lang.put("st.bp_dead", "\u6709 %1$s \u6839\u6ca1\u901a\u7535\u7684\u96c6\u675f\u7f06\uff0c\u5220\u6389\u6216\u901a\u7535\u540e\u518d\u8bd5", "%1$s unpowered bundled cable(s) - remove or power them first");
         Lang.put("st.bp_overwrite", "\u300a%1$s\u300b\u91cc\u88c5\u7684\u662f\u53e6\u4e00\u5757\u677f\uff08%2$s\uff09\uff0c\u800c\u5f53\u524d\u5de5\u4f5c\u53f0\u662f\u300a%3$s\u300b\u3002\u786e\u5b9e\u8981\u8986\u76d6\u5c31\u518d\u6309\u4e00\u6b21\u300c\u4fdd\u5b58\u300d", "%1$s holds a different board (%2$s) while the workbench holds %3$s - press Save again to overwrite it anyway");
         Lang.put("st.newic", "\u5df2\u65b0\u5efa\u7a7a\u767d IC\uff1a\u300a%1$s\u300b %2$sx%3$s", "new blank IC: %1$s %2$sx%3$s");

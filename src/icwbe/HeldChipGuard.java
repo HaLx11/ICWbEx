@@ -46,6 +46,9 @@ public final class HeldChipGuard {
     /** NBT tag type of TAG_Compound, the type of the {@code icdata} payload. */
     private static final int TAG_COMPOUND = 10;
 
+    /** Integer flag we leave in the chip tag once its timers are parked. */
+    private static final String PARKED_KEY = "icwbe:parked";
+
     private static boolean installed;
 
     /** Log rate limit: at most one "held chip" line per window. */
@@ -77,6 +80,11 @@ public final class HeldChipGuard {
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
+        // H4: ClientTickEvent is posted twice per tick (START and END). Rewriting on
+        // both doubled the cost of walking the held board for no benefit.
+        if (event != null && event.phase != TickEvent.Phase.END) {
+            return;
+        }
         try {
             rewrite();
         }
@@ -103,7 +111,14 @@ public final class HeldChipGuard {
         if (icTag == null) {
             return;
         }
+        // H4: our own marker. The server periodically pushes its copy of the chip back
+        // into the inventory, and that copy has no marker, so "marker present" means
+        // "this is still the sweep we wrote" and the expensive walk can be skipped.
+        if (icTag.func_74762_e(PARKED_KEY) == 1) {
+            return;
+        }
         int n = Blueprints.stopTimers(icTag);
+        icTag.func_74768_a(PARKED_KEY, 1);
         if (n > 0) {
             // The server keeps its own copy of the chip and re-syncs it into our
             // inventory every so often, which puts `pelapsed` back. We therefore

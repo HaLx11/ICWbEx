@@ -719,7 +719,8 @@ public final class Replay {
     }
 
     /** true when the circuit contains at least one bundled cable (the only part whose
-     *  desc cannot be trusted on an unpatched server). */    public static boolean hasBundledCable(IntegratedCircuit ic) {
+     *  desc cannot be trusted on an unpatched server). */
+    public static boolean hasBundledCable(IntegratedCircuit ic) {
         if (ic == null) {
             return false;
         }

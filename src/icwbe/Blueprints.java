@@ -206,6 +206,9 @@ public final class Blueprints {
             // 集束缆的 signal 一旦是 null / 长度不对（"死信号"），同步到服务端会变 null，
             // 进存档就炸（EncoderException 断连）。在源头拦下，比让用户存一个以后不敢读的文件强。
             int dead = t == staged ? countDeadBundledInTag(t) : countDeadBundled(ic);
+            if (dead < 0) {
+                return Lang.t("st.bp_dead_unknown");
+            }
             if (dead > 0) {
                 return Lang.t("st.bp_dead", String.valueOf(dead));
             }
@@ -568,7 +571,9 @@ public final class Blueprints {
                 }
             }
         } catch (Throwable ignored) {
-            // 统计失败按 0 算；真有问题的话保存/同步自己会再报
+            // M2: fail closed. Reporting "0 dead cables" when the count could not be
+            // taken silently disables the gate that keeps a broken signal out of files.
+            return -1;
         }
         return n;
     }
@@ -634,7 +639,8 @@ public final class Blueprints {
                 }
             }
         } catch (Throwable ignored) {
-            // 结构不合预期就按 0 算，让后续流程按老规矩报错
+            // M2: fail closed - see countDeadBundled above.
+            return -1;
         }
         return n;
     }
@@ -915,7 +921,18 @@ public final class Blueprints {
                 return Lang.t("st.no_bp_size", String.valueOf(tw), String.valueOf(th));
             }
         }
+        // H1: 坐标越界的蓝图会在 ic.load() 的重建途中抛异常，而 load 的第一句是 clear()
+        // —— 那时玩家的板子已经被清空。先在标签层面挡掉，再留快照兜底。
+        int bsw = t.func_74771_c("sw") & 0xFF;
+        int bsh = t.func_74771_c("sh") & 0xFF;
+        int outOfRange = countOutOfRangeParts(t, bsw, bsh);
+        if (outOfRange > 0) {
+            return Lang.t("st.bp_bad_coords", String.valueOf(outOfRange), bsw + "x" + bsh);
+        }
         int dead = countDeadBundledInTag(t);
+        if (dead < 0) {
+            return Lang.t("st.bp_dead_unknown");
+        }
         if (dead > 0) {
             return Lang.t("st.bp_dead", String.valueOf(dead));
         }
@@ -941,7 +958,16 @@ public final class Blueprints {
             if (stopped > 0) {
                 System.out.println("[ICWbEx] bp.apply stopped " + stopped + " running timer(s)");
             }
-            ic.load(t);
+            // H1: 快照 + 回滚。load() 会先 clear()，任何异常都会留下半重建的板子。
+            NBTTagCompound before = Replay.snapPure(ic);
+            try {
+                ic.load(t);
+            }
+            catch (Throwable loadFailed) {
+                restoreBoard(before, ic, tile);
+                return "blueprint rejected: " + loadFailed.getClass().getSimpleName()
+                    + (loadFailed.getMessage() == null ? "" : ": " + loadFailed.getMessage());
+            }
             // 0.4.9：load 用 setPart_do()，不触发 onAdded()，客户端的掩码不会自己重算。
             // 这里补上，服务端在它那头本来就是现算的。
             int relinked = reinitConnections(ic);
@@ -960,6 +986,60 @@ public final class Blueprints {
             return null;
         } catch (Throwable e) {
             return e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * H1: 数一数有多少件的坐标落在板外。
+     *
+     * <p>{@code IntegratedCircuit.load} 第一句是 {@code clear()}，随后逐件
+     * {@code setPart_do}，越界时 {@code assertCoords} 抛
+     * {@code IndexOutOfBoundsException}。等异常冒出来，玩家的板子已经被清空并半重建了，
+     * 所以必须在 {@code load} 之前把这类数据挡掉。
+     */
+    private static int countOutOfRangeParts(NBTTagCompound t, int sw, int sh) {
+        if (sw <= 0 || sh <= 0) {
+            return 1;
+        }
+        int bad = 0;
+        try {
+            NBTTagList parts = t.func_150295_c("parts", TAG_COMPOUND);
+            if (parts == null) {
+                return 0;
+            }
+            int size = parts.func_74745_c();
+            for (int i = 0; i < size; i++) {
+                NBTTagCompound pt = parts.func_150305_b(i);
+                if (pt == null) {
+                    continue;
+                }
+                int x = pt.func_74771_c("xpos") & 0xFF;
+                int y = pt.func_74771_c("ypos") & 0xFF;
+                if (x >= sw || y >= sh) {
+                    bad++;
+                }
+            }
+        }
+        catch (Throwable ignored) {
+        }
+        return bad;
+    }
+
+    /**
+     * H1: 载入失败后把板子（以及服务端那份）恢复到 {@code before}。
+     */
+    private static void restoreBoard(NBTTagCompound before, IntegratedCircuit ic,
+                                     TileICWorkbench tile) {
+        if (before == null) {
+            return;
+        }
+        try {
+            ic.load(before);
+            ic.refreshErrors();
+            Sync.toServer(tile, ic);
+            System.out.println("[ICWbEx] bp.apply rolled the board back after a failed load");
+        }
+        catch (Throwable ignored) {
         }
     }
 
